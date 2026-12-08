@@ -19,7 +19,8 @@ const contactMessageSchema = new mongoose.Schema(
       type: String,
       required: [true, "Phone number is required"],
       trim: true,
-      maxlength: [20, "Phone number cannot exceed 20 characters"],
+      minlength: [10, "Phone number cannot less than 10 characters"],
+      maxlength: [10, "Phone number cannot exceed 10 characters"],
     },
     email: {
       type: String,

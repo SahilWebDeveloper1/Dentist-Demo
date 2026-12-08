@@ -39,7 +39,7 @@ const clinicSettingsSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      default: "Serene Dental Studio",
+      default: "Demo Dental Studio",
     },
     address: {
       type: String,
@@ -69,7 +69,7 @@ const clinicSettingsSchema = new mongoose.Schema(
       required: true,
       lowercase: true,
       trim: true,
-      default: "care@serenedental.in",
+      default: "care@demodental.in",
     },
     openingHours: {
       type: [openingHourSchema],

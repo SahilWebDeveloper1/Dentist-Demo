@@ -91,7 +91,7 @@ const blogPostSchema = new mongoose.Schema(
     authorName: {
       type: String,
       trim: true,
-      default: "Serene Dental Editorial Team",
+      default: "Demo Dental Editorial Team",
       maxlength: 120,
     },
     medicalReviewer: {
