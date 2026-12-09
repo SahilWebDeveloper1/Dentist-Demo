@@ -1,6 +1,6 @@
 import ContactMessage, { CONTACT_STATUS } from "../models/ContactMessage.js";
 import FAQ from "../models/FAQ.js";
-import ClinicSettings from "../models/ClinicSettings.js";
+import ClinicSettings from "../models/ClinicSetting.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendEmail } from "../utils/sendEmail.js";
