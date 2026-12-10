@@ -1,470 +1,98 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./styles/treatments.css";
-
+import { publicApi } from "../api/publicApi";
 import heroImg from "../assets/treatments-hero.png";
-import cosmeticImg from "../assets/treatment-cosmetic.png";
-import orthoImg from "../assets/treatment-ortho.png";
-import restorativeImg from "../assets/treatment-restorative.png";
-import generalImg from "../assets/gallery/case-3-after.png";
-import consultImg from "../assets/gallery/case-2-after.png";
 
-const TREATMENT_CATEGORIES = [
-  { id: "All", code: "All", label: "All Categories" },
-  { id: "General Dentistry", code: "A", label: "General Dentistry" },
-  { id: "Cosmetic Dentistry", code: "B", label: "Cosmetic Dentistry" },
-  { id: "Restorative Dentistry", code: "C", label: "Restorative Dentistry" },
-  { id: "Orthodontics", code: "D", label: "Orthodontics" },
-  { id: "Endodontics", code: "E", label: "Endodontics" },
-  { id: "Surgical Dentistry", code: "F", label: "Surgical Dentistry" },
-  { id: "Pediatric Dentistry", code: "G", label: "Pediatric Dentistry" },
-  {
-    id: "Gum / Periodontal Treatment",
-    code: "H",
-    label: "Gum / Periodontal Treatment",
-  },
-];
+function normalizeCategory(cat) {
+  return {
+    id: cat.slug || cat._id || cat.name,
+    code: cat.code || "",
+    label: cat.name || cat.label || "",
+  };
+}
 
-// Set `offered: false` for any procedure not currently offered at your clinic
-const TREATMENTS = [
-  // A. General Dentistry
-  {
-    slug: "dental-checkup",
-    name: "Dental Checkup",
-    category: "General Dentistry",
-    description:
-      "Comprehensive oral examination with digital X-rays and an unhurried, clear review of your dental health.",
-    image: consultImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "teeth-cleaning-scaling",
-    name: "Teeth Cleaning / Scaling",
-    category: "General Dentistry",
-    description:
-      "Gentle ultrasonic scaling and polishing to remove plaque, tartar, and surface stains comfortably.",
-    image: generalImg,
-    featured: false,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "tooth-colored-fillings",
-    name: "Tooth-Colored Fillings",
-    category: "General Dentistry",
-    description:
-      "Metal-free composite resin restorations shade-matched to blend seamlessly with natural enamel.",
-    image: cosmeticImg,
-    featured: false,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "tooth-extraction",
-    name: "Tooth Extraction",
-    category: "General Dentistry",
-    description:
-      "Careful, numb-first removal of severely decayed or non-restorable teeth with calm aftercare guidance.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "gum-care",
-    name: "Gum Care",
-    category: "General Dentistry",
-    description:
-      "Early-stage gingival care to soothe bleeding gums, reduce inflammation, and protect tooth support.",
-    image: consultImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "preventive-dentistry",
-    name: "Preventive Dentistry",
-    category: "General Dentistry",
-    description:
-      "Proactive enamel protection, hygiene coaching, and routine screenings to prevent complex issues.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
+function normalizeTreatment(t) {
+  const categoryLabel =
+    typeof t.category === "object" && t.category !== null
+      ? t.category.name || t.category.label || ""
+      : t.category || "";
+  const categoryId =
+    typeof t.category === "object" && t.category !== null
+      ? t.category.slug || t.category._id || t.category.name || ""
+      : t.category || "";
 
-  // B. Cosmetic Dentistry
-  {
-    slug: "teeth-whitening",
-    name: "Teeth Whitening",
-    category: "Cosmetic Dentistry",
-    description:
-      "Enamel-safe in-clinic and custom tray whitening designed to brighten your smile with minimal sensitivity.",
-    image: cosmeticImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "dental-veneers",
-    name: "Dental Veneers",
-    category: "Cosmetic Dentistry",
-    description:
-      "Ultra-thin porcelain and composite shells crafted to refine tooth shape, shade, and symmetry.",
-    image: cosmeticImg,
-    featured: true,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "smile-makeover",
-    name: "Smile Makeover",
-    category: "Cosmetic Dentistry",
-    description:
-      "Digitally previewed combination of whitening, bonding, veneers, or alignment tailored to your facial harmony.",
-    image: cosmeticImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "dental-bonding",
-    name: "Dental Bonding",
-    category: "Cosmetic Dentistry",
-    description:
-      "Conservative single-visit sculpting to repair chipped edges, small gaps, or worn tooth contours.",
-    image: cosmeticImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "tooth-reshaping",
-    name: "Tooth Reshaping",
-    category: "Cosmetic Dentistry",
-    description:
-      "Gentle micro-enameloplasty to smooth uneven edges and balance your smile line without anesthesia.",
-    image: cosmeticImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // C. Restorative Dentistry
-  {
-    slug: "dental-crowns",
-    name: "Dental Crowns",
-    category: "Restorative Dentistry",
-    description:
-      "Precision-milled zirconia and E-max ceramic caps that restore strength and natural translucency.",
-    image: restorativeImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "dental-bridges",
-    name: "Dental Bridges",
-    category: "Restorative Dentistry",
-    description:
-      "Fixed, natural-looking prosthetic spans to replace one or more missing teeth and stabilize your bite.",
-    image: restorativeImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "dental-implants",
-    name: "Dental Implants",
-    category: "Restorative Dentistry",
-    description:
-      "3D CBCT-guided titanium and ceramic root replacements engineered for lifelong chewing stability.",
-    image: restorativeImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "dentures",
-    name: "Dentures",
-    category: "Restorative Dentistry",
-    description:
-      "Comfortable, custom-fitted full, partial, and implant-retained dentures built for natural speech and chewing.",
-    image: restorativeImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "inlays-and-onlays",
-    name: "Inlays and Onlays",
-    category: "Restorative Dentistry",
-    description:
-      "Conservative lab-crafted ceramic restorations that repair larger cavities while preserving healthy tooth walls.",
-    image: restorativeImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // D. Orthodontics
-  {
-    slug: "metal-braces",
-    name: "Metal Braces",
-    category: "Orthodontics",
-    description:
-      "Modern low-profile brackets offering reliable, cost-effective alignment for teens and adults.",
-    image: orthoImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "ceramic-braces",
-    name: "Ceramic Braces",
-    category: "Orthodontics",
-    description:
-      "Tooth-colored aesthetic brackets that blend discreetly while delivering full orthodontic control.",
-    image: orthoImg,
-    featured: false,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "clear-aligners",
-    name: "Clear Aligners",
-    category: "Orthodontics",
-    description:
-      "Removable, virtually invisible 3D-printed aligner trays planned from comfortable digital intraoral scans.",
-    image: orthoImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "retainers",
-    name: "Retainers",
-    category: "Orthodontics",
-    description:
-      "Custom clear and bonded retainers designed to lock in your orthodontic results long term.",
-    image: orthoImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "bite-correction",
-    name: "Bite Correction",
-    category: "Orthodontics",
-    description:
-      "Targeted correction for overbite, underbite, crossbite, and jaw alignment comfort.",
-    image: orthoImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // E. Endodontics
-  {
-    slug: "root-canal-treatment",
-    name: "Root Canal Treatment",
-    category: "Endodontics",
-    description:
-      "Comfortable, microscope-assisted single-sitting therapy to relieve toothache and save your natural tooth.",
-    image: generalImg,
-    featured: true,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "retreatment-of-root-canal",
-    name: "Re-treatment of Root Canal",
-    category: "Endodontics",
-    description:
-      "Precision endodontic retreatment under high magnification to resolve persistent infection or complex canals.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "pulp-therapy",
-    name: "Pulp Therapy",
-    category: "Endodontics",
-    description:
-      "Gentle vital pulp preservation and pulpotomy care to protect developing or mildly inflamed teeth.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // F. Surgical Dentistry
-  {
-    slug: "wisdom-tooth-removal",
-    name: "Wisdom Tooth Removal",
-    category: "Surgical Dentistry",
-    description:
-      "Atraumatic removal of impacted or painful third molars with 3D imaging and calm post-op recovery support.",
-    image: heroImg,
-    featured: false,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "surgical-tooth-extraction",
-    name: "Surgical Tooth Extraction",
-    category: "Surgical Dentistry",
-    description:
-      "Specialized oral surgical removal for fractured roots or complex teeth with gentle tissue handling.",
-    image: heroImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "dental-implant-surgery",
-    name: "Dental Implant Surgery",
-    category: "Surgical Dentistry",
-    description:
-      "Minimally invasive, computer-guided surgical placement of dental implants by our MDS surgical team.",
-    image: restorativeImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "bone-grafting-ridge-preservation",
-    name: "Bone Grafting & Ridge Preservation",
-    category: "Surgical Dentistry",
-    description:
-      "Biocompatible bone augmentation to rebuild jaw volume safely for future dental implants.",
-    image: restorativeImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // G. Pediatric Dentistry
-  {
-    slug: "childrens-dental-checkups",
-    name: "Children's Dental Checkups",
-    category: "Pediatric Dentistry",
-    description:
-      "Warm, unhurried checkups tailored for kids to build lifelong confidence and healthy brushing habits.",
-    image: consultImg,
-    featured: false,
-    popular: true,
-    offered: true,
-  },
-  {
-    slug: "fluoride-treatment",
-    name: "Fluoride Treatment",
-    category: "Pediatric Dentistry",
-    description:
-      "Quick, pleasant-tasting mineral varnish applications that strengthen young enamel against cavities.",
-    image: consultImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "dental-sealants",
-    name: "Dental Sealants",
-    category: "Pediatric Dentistry",
-    description:
-      "Painless protective shields placed over deep molar grooves to block decay in growing teeth.",
-    image: consultImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "childrens-fillings",
-    name: "Children's Fillings",
-    category: "Pediatric Dentistry",
-    description:
-      "Gentle, tooth-colored pediatric restorations delivered with calm distraction and comfort-first pacing.",
-    image: cosmeticImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "pediatric-preventive-dental-care",
-    name: "Preventive Dental Care (Pediatric)",
-    category: "Pediatric Dentistry",
-    description:
-      "Growth monitoring, habit counseling, and early cavity prevention tailored for children and teens.",
-    image: consultImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-
-  // H. Gum / Periodontal Treatment
-  {
-    slug: "scaling-and-root-planing",
-    name: "Scaling and Root Planing",
-    category: "Gum / Periodontal Treatment",
-    description:
-      "Deep, numbed periodontal cleaning beneath the gumline to clear tartar and help gums heal snugly.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "gum-disease-management",
-    name: "Gum Disease Management",
-    category: "Gum / Periodontal Treatment",
-    description:
-      "Structured non-surgical and laser protocols to halt gingivitis and periodontitis progression.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "periodontal-maintenance",
-    name: "Periodontal Maintenance",
-    category: "Gum / Periodontal Treatment",
-    description:
-      "Scheduled supportive cleanings and pocket checks to protect bone levels and treated gums.",
-    image: generalImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-  {
-    slug: "laser-gum-surgery",
-    name: "Gum Surgery & Laser Contouring",
-    category: "Gum / Periodontal Treatment",
-    description:
-      "Precise soft-tissue laser contouring and periodontal flap care with minimal bleeding and faster healing.",
-    image: heroImg,
-    featured: false,
-    popular: false,
-    offered: true,
-  },
-];
+  return {
+    slug: t.slug,
+    name: t.name || t.title || "",
+    category: categoryLabel,
+    categoryId,
+    description: t.description || t.shortDescription || "",
+    image: t.image?.url || (typeof t.image === "string" ? t.image : ""),
+    featured: Boolean(t.isFeatured ?? t.featured),
+    popular: Boolean(t.isPopular ?? t.popular),
+    offered: t.isOffered !== false && t.offered !== false,
+  };
+}
 
 const DentalTreatments = () => {
+  const [categories, setCategories] = useState([
+    { id: "All", code: "All", label: "All Categories" },
+  ]);
+  const [treatments, setTreatments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [quickFilter, setQuickFilter] = useState("all"); // "all" | "featured" | "popular"
 
+  const fetchCatalog = () => {
+    setLoading(true);
+    setError("");
+    Promise.all([
+      publicApi.getTreatmentCategories(),
+      publicApi.getTreatments(),
+    ])
+      .then(([catRes, trRes]) => {
+        const rawCats = catRes?.data?.categories || catRes?.categories || catRes?.data || [];
+        const normalizedCats = Array.isArray(rawCats)
+          ? rawCats.map(normalizeCategory)
+          : [];
+        setCategories([
+          { id: "All", code: "All", label: "All Categories" },
+          ...normalizedCats,
+        ]);
+
+        const rawTreatments = trRes?.data?.treatments || trRes?.treatments || trRes?.data || [];
+        const normalizedTreatments = Array.isArray(rawTreatments)
+          ? rawTreatments.map(normalizeTreatment)
+          : [];
+        setTreatments(normalizedTreatments);
+      })
+      .catch((err) => {
+        setError(err?.message || "Unable to load treatments right now.");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchCatalog();
+  }, []);
+
   const offeredTreatments = useMemo(
-    () => TREATMENTS.filter((item) => item.offered),
-    []
+    () => treatments.filter((item) => item.offered),
+    [treatments]
   );
 
   const filteredTreatments = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return offeredTreatments.filter((item) => {
       const matchesCategory =
-        selectedCategory === "All" || item.category === selectedCategory;
+        selectedCategory === "All" ||
+        item.categoryId === selectedCategory ||
+        item.category === selectedCategory;
       const matchesQuick =
         quickFilter === "all" ||
         (quickFilter === "featured" && item.featured) ||
@@ -542,7 +170,7 @@ const DentalTreatments = () => {
                     Evidence-Based Multi-Specialty Care
                   </span>
                   <span className="treatments-caption-tag text-[11px] sm:text-xs font-medium px-2.5 py-1 rounded-full">
-                    {offeredTreatments.length} Treatments · 8 Categories
+                    {offeredTreatments.length} Treatments · {Math.max(0, categories.length - 1)} Categories
                   </span>
                 </figcaption>
               </figure>
@@ -611,8 +239,9 @@ const DentalTreatments = () => {
                   type="button"
                   onClick={() => setQuickFilter("all")}
                   aria-pressed={quickFilter === "all"}
-                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${quickFilter === "all" ? "is-active" : ""
-                    }`}
+                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${
+                    quickFilter === "all" ? "is-active" : ""
+                  }`}
                 >
                   All Treatments
                 </button>
@@ -620,8 +249,9 @@ const DentalTreatments = () => {
                   type="button"
                   onClick={() => setQuickFilter("featured")}
                   aria-pressed={quickFilter === "featured"}
-                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${quickFilter === "featured" ? "is-active" : ""
-                    }`}
+                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${
+                    quickFilter === "featured" ? "is-active" : ""
+                  }`}
                 >
                   Featured Treatments
                 </button>
@@ -629,25 +259,28 @@ const DentalTreatments = () => {
                   type="button"
                   onClick={() => setQuickFilter("popular")}
                   aria-pressed={quickFilter === "popular"}
-                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${quickFilter === "popular" ? "is-active" : ""
-                    }`}
+                  className={`quick-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${
+                    quickFilter === "popular" ? "is-active" : ""
+                  }`}
                 >
                   Popular Treatments
                 </button>
               </div>
 
-              <span className="text-xs sm:text-sm font-medium treatments-subintro">
-                Showing {filteredTreatments.length} of {offeredTreatments.length} treatments
-              </span>
+              {!loading && !error && (
+                <span className="text-xs sm:text-sm font-medium treatments-subintro">
+                  Showing {filteredTreatments.length} of {offeredTreatments.length} treatments
+                </span>
+              )}
             </div>
 
-            {/* 6.2 Category Filter Pills (A–H) */}
+            {/* 6.2 Dynamic Category Filter Pills */}
             <div
               className="flex flex-wrap gap-2 pt-1"
               role="tablist"
               aria-label="Filter by treatment category"
             >
-              {TREATMENT_CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const isActive = selectedCategory === cat.id;
                 return (
                   <button
@@ -656,10 +289,13 @@ const DentalTreatments = () => {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`category-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium ${isActive ? "is-active" : ""
-                      }`}
+                    className={`category-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium ${
+                      isActive ? "is-active" : ""
+                    }`}
                   >
-                    {cat.code !== "All" ? `${cat.code}. ${cat.label}` : cat.label}
+                    {cat.code && cat.code !== "All"
+                      ? `${cat.code}. ${cat.label}`
+                      : cat.label}
                   </button>
                 );
               })}
@@ -667,7 +303,29 @@ const DentalTreatments = () => {
           </div>
 
           {/* 6.3 Treatment Listing Cards */}
-          {filteredTreatments.length > 0 ? (
+          {loading ? (
+            <div className="treatments-empty rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center">
+              <p className="text-sm treatments-subintro">
+                Loading treatments...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="treatments-empty rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center space-y-4">
+              <h3 className="text-lg sm:text-xl font-semibold">
+                Unable to load treatments
+              </h3>
+              <p className="text-sm treatments-subintro max-w-md mx-auto">
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={fetchCatalog}
+                className="treatments-btn treatments-btn-primary px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredTreatments.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
               {filteredTreatments.map((treatment) => (
                 <article
@@ -676,15 +334,23 @@ const DentalTreatments = () => {
                 >
                   <div>
                     <div className="treatment-media relative overflow-hidden">
-                      <img
-                        src={treatment.image}
-                        alt={treatment.name}
-                        className="treatment-img w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                      <span className="treatment-cat-badge px-3 py-1 rounded-full text-[11px] font-semibold">
-                        {treatment.category}
-                      </span>
+                      {treatment.image ? (
+                        <img
+                          src={treatment.image}
+                          alt={treatment.name}
+                          className="treatment-img w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full min-h-48 flex items-center justify-center text-lg font-semibold">
+                          {treatment.name}
+                        </div>
+                      )}
+                      {treatment.category && (
+                        <span className="treatment-cat-badge px-3 py-1 rounded-full text-[11px] font-semibold">
+                          {treatment.category}
+                        </span>
+                      )}
                     </div>
 
                     <div className="p-5 sm:p-6 space-y-2.5">
@@ -791,6 +457,6 @@ const DentalTreatments = () => {
       </section>
     </main>
   );
-}
+};
 
-export default DentalTreatments
+export default DentalTreatments;

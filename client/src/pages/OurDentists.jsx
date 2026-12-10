@@ -1,136 +1,106 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./styles/dentists.css";
-
+import { publicApi } from "../api/publicApi";
 import teamHeroImg from "../assets/dentists/dentists-team.png";
-import drAnanyaImg from "../assets/dentists/dentist-ananya.png";
-import drRohanImg from "../assets/dentists/dentist-liam.png";
-import drPriyaImg from "../assets/dentists/dentist-priya.png";
-import drVikramImg from "../assets/dentists/dentist-arthur.png";
 
-const SPECIALIZATIONS = [
-  { id: "All", label: "All Specialists", note: "Full clinical team" },
-  { id: "General Dentist", label: "General Dentist", note: "Preventive & family care" },
-  { id: "Orthodontist", label: "Orthodontist", note: "Braces, aligners & bite care" },
-  { id: "Endodontist", label: "Endodontist", note: "Microscopic root canals" },
-  { id: "Periodontist", label: "Periodontist", note: "Gum & bone health" },
-  { id: "Prosthodontist", label: "Prosthodontist", note: "Crowns, bridges & veneers" },
-  {
-    id: "Oral and Maxillofacial Surgeon",
-    label: "Oral and Maxillofacial Surgeon",
-    note: "Wisdom teeth & jaw surgery",
-  },
-  { id: "Pediatric Dentist", label: "Pediatric Dentist", note: "Gentle care for children" },
-  {
-    id: "Implantologist",
-    label: "Implantologist",
-    note: "Guided dental implants",
-  },
-];
+function normalizeDentist(d) {
+  const specializations = Array.isArray(d.specializations) ? d.specializations : [];
+  const experience =
+    d.experience ||
+    (typeof d.experienceYears === "number" ? `${d.experienceYears}+ Years` : "Experienced");
 
-const DENTISTS = [
-  {
-    slug: "dr-ananya-sharma",
-    name: "Dr. Ananya Sharma",
-    designation: "Founder & Chief General Dentist",
-    qualifications: "BDS, MDS (Conservative Dentistry & Endodontics) · MAIDS, New Delhi",
-    specialization: "General Dentist & Restorative Care",
-    specializations: ["General Dentist", "Endodontist", "Prosthodontist"],
-    experience: "15+ Years",
-    image: drAnanyaImg,
-    bio: "Dr. Sharma leads the clinic with a calm, conservative approach—focusing on painless preventive care, biomimetic restorations, and transparent treatment plans.",
-    credentials: {
-      education:
-        "BDS & MDS (Conservative Dentistry & Endodontics), Maulana Azad Institute of Dental Sciences (MAIDS), New Delhi",
-      registration: "Delhi State Dental Council (DCI) Reg. #A-14829 · Active",
-      specializationCreds:
-        "MDS Specialist in Conservative & Micro-Restorative Dentistry; Aesthetic Smile Design Certification",
-      memberships:
-        "Indian Dental Association (IDA), Indian Endodontic Society (IES)",
-      awards: "Famdent Excellence in Dentistry Award — Patient-Centric Clinic (2024)",
-    },
-  },
-  {
-    slug: "dr-rohan-deshmukh",
-    name: "Dr. Rohan Deshmukh",
-    designation: "Consultant Orthodontist & Implantologist",
-    qualifications: "BDS, MDS (Orthodontics) · Nair Hospital Dental College, Mumbai",
-    specialization: "Orthodontist & Certified Implantologist",
-    specializations: ["Orthodontist", "Implantologist"],
-    experience: "11+ Years",
-    image: drRohanImg,
-    bio: "Dr. Deshmukh combines 3D intraoral scanning with clear aligners, self-ligating braces, and digitally guided dental implants for comfortable, predictable results.",
-    credentials: {
-      education:
-        "BDS & MDS (Orthodontics & Dentofacial Orthopaedics), Nair Hospital Dental College, Mumbai",
-      registration: "Maharashtra State Dental Council (DCI) Reg. #A-22914 · Active",
-      specializationCreds:
-        "MDS Orthodontics; Fellowship in Oral Implantology (ISOI) & Certified Clear Aligner Provider",
-      memberships:
-        "Indian Orthodontic Society (IOS), Indian Society of Oral Implantologists (ISOI), IDA",
-      awards: "IOS Young Clinician Recognition for Digital Aligner Planning (2023)",
-    },
-  },
-  {
-    slug: "dr-priya-nair",
-    name: "Dr. Priya Nair",
-    designation: "Pediatric Dentist & Microscopic Endodontist",
-    qualifications: "BDS, MDS (Pedodontics) · MCODS, Manipal",
-    specialization: "Pediatric Dentist & Endodontist",
-    specializations: ["Pediatric Dentist", "Endodontist"],
-    experience: "10+ Years",
-    image: drPriyaImg,
-    bio: "Known for her warm, reassuring chairside manner, Dr. Nair specializes in anxiety-free dental care for children and single-sitting microscopic root canal treatments.",
-    credentials: {
-      education:
-        "BDS & MDS (Pedodontics & Preventive Dentistry), Manipal College of Dental Sciences (MCODS), Manipal",
-      registration: "Karnataka State Dental Council (DCI) Reg. #A-19305 · Active",
-      specializationCreds:
-        "MDS Pediatric Dentistry; Advanced Certification in Microscopic Endodontics & Nitrous Oxide Sedation",
-      memberships:
-        "Indian Society of Pedodontics and Preventive Dentistry (ISPPD), Indian Endodontic Society (IES)",
-      awards: "National Child-Friendly Dental Practice Honour (2024)",
-    },
-  },
-  {
-    slug: "dr-vikram-malhotra",
-    name: "Dr. Vikram Malhotra",
-    designation: "Senior Oral & Maxillofacial Surgeon & Periodontist",
-    qualifications: "BDS, MDS (OMFS) · Saveetha Dental College, Chennai",
-    specialization:
-      "Oral & Maxillofacial Surgeon, Periodontist, Prosthodontist & Implantologist",
-    specializations: [
-      "Oral and Maxillofacial Surgeon",
-      "Periodontist",
-      "Prosthodontist",
-      "Implantologist",
-    ],
-    experience: "20+ Years",
-    image: drVikramImg,
-    bio: "With two decades of surgical expertise, Dr. Malhotra performs painless impacted wisdom tooth removals, laser gum therapy, and full-mouth implant rehabilitation.",
-    credentials: {
-      education:
-        "BDS & MDS (Oral & Maxillofacial Surgery), Saveetha Dental College & Hospitals, Chennai",
-      registration: "Delhi State Dental Council (DCI) Reg. #A-09412 · Active",
-      specializationCreds:
-        "MDS Oral & Maxillofacial Surgery; Fellowship in Periodontal Microsurgery & Implant Prosthetics",
-      memberships:
-        "Association of Oral and Maxillofacial Surgeons of India (AOMSI), Indian Prosthodontic Society (IPS), IDA",
-      awards: "20-Year Distinguished Clinical Excellence Citation — IDA (2025)",
-    },
-  },
-];
+  const registration =
+    d.credentials?.registration ||
+    [d.registrationCouncil, d.registrationNumber].filter(Boolean).join(" · ");
 
-const OurDentists = ()=> {
+  return {
+    slug: d.slug,
+    name: d.name,
+    designation: d.designation || d.role || "",
+    qualifications: d.qualifications || "",
+    specialization: d.specialization || specializations.join(", "),
+    specializations,
+    experience,
+    image: d.image?.url || d.photoUrl || (typeof d.image === "string" ? d.image : ""),
+    bio: d.bio || "",
+    credentials: {
+      education: d.credentials?.education || d.qualifications || "—",
+      registration: registration || "—",
+      specializationCreds:
+        d.credentials?.specializationCreds || specializations.join(", ") || "—",
+      memberships: d.credentials?.memberships || "—",
+      awards: d.credentials?.awards || "—",
+    },
+  };
+}
+
+const OurDentists = () => {
+  const [dentists, setDentists] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedSpecialty, setSelectedSpecialty] = useState("All");
-  const [selectedCredSlug, setSelectedCredSlug] = useState(DENTISTS[0].slug);
+  const [selectedCredSlug, setSelectedCredSlug] = useState("");
 
-  const filteredDentists =
-    selectedSpecialty === "All"
-      ? DENTISTS
-      : DENTISTS.filter((d) => d.specializations.includes(selectedSpecialty));
+  const fetchDentists = () => {
+    setLoading(true);
+    setError("");
+    publicApi
+      .getDentists()
+      .then((res) => {
+        const rawList = res?.data?.dentists || res?.dentists || res?.data || [];
+        const normalized = Array.isArray(rawList) ? rawList.map(normalizeDentist) : [];
+        setDentists(normalized);
+        if (normalized.length > 0) {
+          setSelectedCredSlug((prev) =>
+            normalized.some((d) => d.slug === prev) ? prev : normalized[0].slug
+          );
+        }
+      })
+      .catch((err) => {
+        setError(err?.message || "Unable to load our dental team right now.");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
 
-  const activeCredentialDentist =
-    DENTISTS.find((d) => d.slug === selectedCredSlug) || DENTISTS[0];
+  useEffect(() => {
+    fetchDentists();
+  }, []);
+
+  const specializations = useMemo(() => {
+    const counts = new Map();
+    dentists.forEach((d) => {
+      d.specializations.forEach((spec) => {
+        counts.set(spec, (counts.get(spec) || 0) + 1);
+      });
+    });
+
+    const dynamicSpecs = Array.from(counts.entries()).map(([spec, count]) => ({
+      id: spec,
+      label: spec,
+      note: `${count} ${count === 1 ? "clinician" : "clinicians"}`,
+    }));
+
+    return [
+      {
+        id: "All",
+        label: "All Specialists",
+        note: `${dentists.length} ${dentists.length === 1 ? "clinician" : "clinicians"}`,
+      },
+      ...dynamicSpecs,
+    ];
+  }, [dentists]);
+
+  const filteredDentists = useMemo(() => {
+    if (selectedSpecialty === "All") return dentists;
+    return dentists.filter((d) => d.specializations.includes(selectedSpecialty));
+  }, [dentists, selectedSpecialty]);
+
+  const activeCredentialDentist = useMemo(
+    () => dentists.find((d) => d.slug === selectedCredSlug) || dentists[0] || null,
+    [dentists, selectedCredSlug]
+  );
 
   const handleSpecialtySelect = (specialtyId) => {
     setSelectedSpecialty(specialtyId);
@@ -202,7 +172,7 @@ const OurDentists = ()=> {
                     Multi-Specialty MDS &amp; BDS Team
                   </span>
                   <span className="dentists-caption-tag text-[11px] sm:text-xs font-medium px-2.5 py-1 rounded-full">
-                    DCI Registered · 8 Disciplines
+                    DCI Registered · {Math.max(0, specializations.length - 1)} Disciplines
                   </span>
                 </figcaption>
               </figure>
@@ -211,71 +181,73 @@ const OurDentists = ()=> {
         </div>
       </section>
 
-      {/* ===== 5.3 Specializations (Interactive Filter Bar) ===== */}
-      <section
-        className="dentists-specializations py-12 sm:py-16"
-        aria-labelledby="specializations-heading"
-      >
-        <div className="dentists-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 sm:mb-9">
-            <div className="max-w-2xl space-y-2.5">
-              <span className="dentists-eyebrow inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium tracking-wide uppercase">
-                <span className="dentists-eyebrow-dot" aria-hidden="true" />
-                Specializations
-              </span>
-              <h2
-                id="specializations-heading"
-                className="dentists-section-heading font-semibold tracking-tight"
-              >
-                Comprehensive expertise across every dental discipline.
-              </h2>
-              <p className="text-sm sm:text-base dentists-subintro">
-                Select a specialization to filter our dentists below.
-              </p>
+      {/* ===== 5.3 Specializations (Dynamic Filter Bar from Backend) ===== */}
+      {!loading && !error && dentists.length > 0 && (
+        <section
+          className="dentists-specializations py-12 sm:py-16"
+          aria-labelledby="specializations-heading"
+        >
+          <div className="dentists-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 sm:mb-9">
+              <div className="max-w-2xl space-y-2.5">
+                <span className="dentists-eyebrow inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium tracking-wide uppercase">
+                  <span className="dentists-eyebrow-dot" aria-hidden="true" />
+                  Specializations
+                </span>
+                <h2
+                  id="specializations-heading"
+                  className="dentists-section-heading font-semibold tracking-tight"
+                >
+                  Comprehensive expertise across every dental discipline.
+                </h2>
+                <p className="text-sm sm:text-base dentists-subintro">
+                  Select a specialization to filter our dentists below.
+                </p>
+              </div>
+
+              {selectedSpecialty !== "All" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSpecialty("All")}
+                  className="dentists-reset-btn self-start md:self-auto px-4 py-2 rounded-full text-xs sm:text-sm font-medium"
+                >
+                  Show All Dentists
+                </button>
+              )}
             </div>
 
-            {selectedSpecialty !== "All" && (
-              <button
-                type="button"
-                onClick={() => setSelectedSpecialty("All")}
-                className="dentists-reset-btn self-start md:self-auto px-4 py-2 rounded-full text-xs sm:text-sm font-medium"
-              >
-                Show All Dentists
-              </button>
-            )}
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"
+              role="tablist"
+              aria-label="Filter dentists by specialization"
+            >
+              {specializations.map((spec) => {
+                const isActive = selectedSpecialty === spec.id;
+                return (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSpecialtySelect(spec.id)}
+                    className={`specialty-card text-left rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 ${
+                      isActive ? "is-active" : ""
+                    }`}
+                  >
+                    <div>
+                      <p className="text-sm sm:text-base font-semibold">
+                        {spec.label}
+                      </p>
+                      <p className="text-xs dentists-subintro mt-0.5">{spec.note}</p>
+                    </div>
+                    <span className="specialty-dot shrink-0" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
-
-          <div
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"
-            role="tablist"
-            aria-label="Filter dentists by specialization"
-          >
-            {SPECIALIZATIONS.map((spec) => {
-              const isActive = selectedSpecialty === spec.id;
-              return (
-                <button
-                  key={spec.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => handleSpecialtySelect(spec.id)}
-                  className={`specialty-card text-left rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 ${
-                    isActive ? "is-active" : ""
-                  }`}
-                >
-                  <div>
-                    <p className="text-sm sm:text-base font-semibold">
-                      {spec.label}
-                    </p>
-                    <p className="text-xs dentists-subintro mt-0.5">{spec.note}</p>
-                  </div>
-                  <span className="specialty-dot shrink-0" aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ===== 5.2 Dentist Listing ===== */}
       <section
@@ -299,191 +271,241 @@ const OurDentists = ()=> {
                   : `${selectedSpecialty} Specialists`}
               </h2>
             </div>
-            <span className="text-xs sm:text-sm font-medium dentists-subintro">
-              Showing {filteredDentists.length} of {DENTISTS.length} clinicians
-            </span>
+            {!loading && !error && (
+              <span className="text-xs sm:text-sm font-medium dentists-subintro">
+                Showing {filteredDentists.length} of {dentists.length} clinicians
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-            {filteredDentists.map((dentist) => (
-              <article
-                key={dentist.slug}
-                className="dentist-card rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col sm:flex-row"
+          {loading ? (
+            <div className="rounded-2xl p-8 text-center dentists-subintro">
+              Loading our dental specialists...
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl p-8 text-center space-y-3">
+              <p className="text-sm font-medium">{error}</p>
+              <button
+                type="button"
+                onClick={fetchDentists}
+                className="dentists-btn dentists-btn-secondary px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium"
               >
-                <div className="dentist-photo-wrap sm:w-2/5 relative shrink-0 overflow-hidden">
-                  <img
-                    src={dentist.image}
-                    alt={`${dentist.name}, ${dentist.designation}`}
-                    className="dentist-photo w-full h-full object-cover object-top"
-                    loading="lazy"
-                  />
-                  <span className="dentist-exp-badge px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold">
-                    {dentist.experience} Exp.
-                  </span>
-                </div>
-
-                <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
-                  <div className="space-y-2.5">
-                    <div>
-                      <h3 className="text-xl font-semibold tracking-tight">
-                        {dentist.name}
-                      </h3>
-                      <p className="text-xs sm:text-sm font-medium dentist-designation mt-0.5">
-                        {dentist.designation}
-                      </p>
-                    </div>
-
-                    <div className="dentist-meta-box rounded-xl p-3 space-y-1.5 text-xs">
-                      <p>
-                        <strong className="font-semibold">Qualifications:</strong>{" "}
-                        {dentist.qualifications}
-                      </p>
-                      <p>
-                        <strong className="font-semibold">Specialization:</strong>{" "}
-                        {dentist.specialization}
-                      </p>
-                    </div>
-
-                    <p className="text-sm leading-relaxed dentists-subintro">
-                      {dentist.bio}
-                    </p>
+                Retry
+              </button>
+            </div>
+          ) : filteredDentists.length === 0 ? (
+            <div className="rounded-2xl p-8 text-center space-y-3">
+              <p className="text-sm dentists-subintro">
+                No dentists found for &ldquo;{selectedSpecialty}&rdquo;.
+              </p>
+              {selectedSpecialty !== "All" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSpecialty("All")}
+                  className="dentists-btn dentists-btn-secondary px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium"
+                >
+                  Show All Dentists
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+              {filteredDentists.map((dentist) => (
+                <article
+                  key={dentist.slug}
+                  className="dentist-card rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col sm:flex-row"
+                >
+                  <div className="dentist-photo-wrap sm:w-2/5 relative shrink-0 overflow-hidden">
+                    {dentist.image ? (
+                      <img
+                        src={dentist.image}
+                        alt={`${dentist.name}, ${dentist.designation}`}
+                        className="dentist-photo w-full h-full object-cover object-top"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full min-h-56 flex items-center justify-center text-2xl font-semibold">
+                        {dentist.name?.charAt(0) || "D"}
+                      </div>
+                    )}
+                    <span className="dentist-exp-badge px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold">
+                      {dentist.experience} Exp.
+                    </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                    <a
-                      href={`/dentists/${dentist.slug}`}
-                      className="dentists-btn dentists-btn-secondary flex-1 min-w-32.5 inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-center"
-                    >
-                      View Profile
-                    </a>
-                    <a
-                      href={`/book-appointment?dentist=${dentist.slug}`}
-                      className="dentists-btn dentists-btn-primary flex-1 min-w-35 inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-center"
-                    >
-                      Book with Dentist
-                    </a>
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-2.5">
+                      <div>
+                        <h3 className="text-xl font-semibold tracking-tight">
+                          {dentist.name}
+                        </h3>
+                        {dentist.designation && (
+                          <p className="text-xs sm:text-sm font-medium dentist-designation mt-0.5">
+                            {dentist.designation}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="dentist-meta-box rounded-xl p-3 space-y-1.5 text-xs">
+                        {dentist.qualifications && (
+                          <p>
+                            <strong className="font-semibold">Qualifications:</strong>{" "}
+                            {dentist.qualifications}
+                          </p>
+                        )}
+                        {dentist.specialization && (
+                          <p>
+                            <strong className="font-semibold">Specialization:</strong>{" "}
+                            {dentist.specialization}
+                          </p>
+                        )}
+                      </div>
+
+                      {dentist.bio && (
+                        <p className="text-sm leading-relaxed dentists-subintro">
+                          {dentist.bio}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                      <a
+                        href={`/dentists/${dentist.slug}`}
+                        className="dentists-btn dentists-btn-secondary flex-1 min-w-32.5 inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-center"
+                      >
+                        View Profile
+                      </a>
+                      <a
+                        href={`/book-appointment?dentist=${dentist.slug}`}
+                        className="dentists-btn dentists-btn-primary flex-1 min-w-35 inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-center"
+                      >
+                        Book with Dentist
+                      </a>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* ===== 5.4 Professional Credentials ===== */}
-      <section
-        className="dentists-credentials py-14 sm:py-20"
-        aria-labelledby="credentials-heading"
-      >
-        <div className="dentists-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-10">
-            <div className="max-w-2xl space-y-2.5">
-              <span className="dentists-eyebrow inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium tracking-wide uppercase">
-                <span className="dentists-eyebrow-dot" aria-hidden="true" />
-                Professional Credentials
-              </span>
-              <h2
-                id="credentials-heading"
-                className="dentists-section-heading font-semibold tracking-tight"
-              >
-                Verified DCI registrations, degrees, and clinical honors.
-              </h2>
-              <p className="text-sm sm:text-base dentists-subintro">
-                Select a dentist to inspect their educational qualifications,
-                State Dental Council registration, memberships, and awards.
-              </p>
+      {activeCredentialDentist && (
+        <section
+          className="dentists-credentials py-14 sm:py-20"
+          aria-labelledby="credentials-heading"
+        >
+          <div className="dentists-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-10">
+              <div className="max-w-2xl space-y-2.5">
+                <span className="dentists-eyebrow inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium tracking-wide uppercase">
+                  <span className="dentists-eyebrow-dot" aria-hidden="true" />
+                  Professional Credentials
+                </span>
+                <h2
+                  id="credentials-heading"
+                  className="dentists-section-heading font-semibold tracking-tight"
+                >
+                  Verified DCI registrations, degrees, and clinical honors.
+                </h2>
+                <p className="text-sm sm:text-base dentists-subintro">
+                  Select a dentist to inspect their educational qualifications,
+                  State Dental Council registration, memberships, and awards.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {dentists.map((d) => {
+                  const isActive = d.slug === activeCredentialDentist.slug;
+                  return (
+                    <button
+                      key={d.slug}
+                      type="button"
+                      onClick={() => setSelectedCredSlug(d.slug)}
+                      aria-pressed={isActive}
+                      className={`cred-tab-btn px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium ${
+                        isActive ? "is-active" : ""
+                      }`}
+                    >
+                      {d.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {DENTISTS.map((d) => {
-                const isActive = d.slug === activeCredentialDentist.slug;
-                return (
-                  <button
-                    key={d.slug}
-                    type="button"
-                    onClick={() => setSelectedCredSlug(d.slug)}
-                    aria-pressed={isActive}
-                    className={`cred-tab-btn px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium ${
-                      isActive ? "is-active" : ""
-                    }`}
-                  >
-                    {d.name}
-                  </button>
-                );
-              })}
+            <div
+              key={activeCredentialDentist.slug}
+              className="cred-panel rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-8"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b cred-panel-header">
+                <div>
+                  <h3 className="text-xl sm:text-2xl font-semibold">
+                    {activeCredentialDentist.name}
+                  </h3>
+                  <p className="text-xs sm:text-sm dentists-subintro mt-0.5">
+                    {activeCredentialDentist.designation}
+                  </p>
+                </div>
+                <a
+                  href={`/dentists/${activeCredentialDentist.slug}`}
+                  className="dentists-btn dentists-btn-secondary self-start sm:self-auto px-4 py-2 rounded-full text-xs sm:text-sm font-medium"
+                >
+                  View Profile &rarr;
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="cred-item-card rounded-2xl p-4 sm:p-5">
+                  <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
+                    Educational Qualifications
+                  </span>
+                  <p className="text-sm font-medium mt-2 leading-relaxed">
+                    {activeCredentialDentist.credentials.education}
+                  </p>
+                </div>
+
+                <div className="cred-item-card rounded-2xl p-4 sm:p-5">
+                  <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
+                    Dental Registration
+                  </span>
+                  <p className="text-sm font-medium mt-2 leading-relaxed">
+                    {activeCredentialDentist.credentials.registration}
+                  </p>
+                </div>
+
+                <div className="cred-item-card rounded-2xl p-4 sm:p-5">
+                  <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
+                    Specialization Credentials
+                  </span>
+                  <p className="text-sm font-medium mt-2 leading-relaxed">
+                    {activeCredentialDentist.credentials.specializationCreds}
+                  </p>
+                </div>
+
+                <div className="cred-item-card rounded-2xl p-4 sm:p-5">
+                  <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
+                    Professional Memberships
+                  </span>
+                  <p className="text-sm font-medium mt-2 leading-relaxed">
+                    {activeCredentialDentist.credentials.memberships}
+                  </p>
+                </div>
+
+                <div className="cred-item-card rounded-2xl p-4 sm:p-5 sm:col-span-2 lg:col-span-1">
+                  <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
+                    Verified Awards
+                  </span>
+                  <p className="text-sm font-medium mt-2 leading-relaxed">
+                    {activeCredentialDentist.credentials.awards}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
-
-          <div
-            key={activeCredentialDentist.slug}
-            className="cred-panel rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-8"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b cred-panel-header">
-              <div>
-                <h3 className="text-xl sm:text-2xl font-semibold">
-                  {activeCredentialDentist.name}
-                </h3>
-                <p className="text-xs sm:text-sm dentists-subintro mt-0.5">
-                  {activeCredentialDentist.designation}
-                </p>
-              </div>
-              <a
-                href={`/dentists/${activeCredentialDentist.slug}`}
-                className="dentists-btn dentists-btn-secondary self-start sm:self-auto px-4 py-2 rounded-full text-xs sm:text-sm font-medium"
-              >
-                View Profile &rarr;
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="cred-item-card rounded-2xl p-4 sm:p-5">
-                <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
-                  Educational Qualifications
-                </span>
-                <p className="text-sm font-medium mt-2 leading-relaxed">
-                  {activeCredentialDentist.credentials.education}
-                </p>
-              </div>
-
-              <div className="cred-item-card rounded-2xl p-4 sm:p-5">
-                <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
-                  Dental Registration
-                </span>
-                <p className="text-sm font-medium mt-2 leading-relaxed">
-                  {activeCredentialDentist.credentials.registration}
-                </p>
-              </div>
-
-              <div className="cred-item-card rounded-2xl p-4 sm:p-5">
-                <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
-                  Specialization Credentials
-                </span>
-                <p className="text-sm font-medium mt-2 leading-relaxed">
-                  {activeCredentialDentist.credentials.specializationCreds}
-                </p>
-              </div>
-
-              <div className="cred-item-card rounded-2xl p-4 sm:p-5">
-                <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
-                  Professional Memberships
-                </span>
-                <p className="text-sm font-medium mt-2 leading-relaxed">
-                  {activeCredentialDentist.credentials.memberships}
-                </p>
-              </div>
-
-              <div className="cred-item-card rounded-2xl p-4 sm:p-5 sm:col-span-2 lg:col-span-1">
-                <span className="cred-label text-[11px] font-semibold uppercase tracking-wider">
-                  Verified Awards
-                </span>
-                <p className="text-sm font-medium mt-2 leading-relaxed">
-                  {activeCredentialDentist.credentials.awards}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ===== 5.5 CTA ===== */}
       <section
@@ -532,6 +554,6 @@ const OurDentists = ()=> {
       </section>
     </main>
   );
-}
+};
 
-export default OurDentists
+export default OurDentists;

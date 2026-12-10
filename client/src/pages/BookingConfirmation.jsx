@@ -1,16 +1,50 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import "./styles/LegalUtility.css";
+import { publicApi } from "../api/publicApi";
+
+function formatTelHref(phone) {
+  if (!phone) return "#";
+  return `tel:${String(phone).replace(/[^\d+]/g, "")}`;
+}
 
 export default function BookingConfirmation() {
-  const details = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    return {
-      ref: params.get("ref") || "REQ-2026-4821",
-      dentist: params.get("dentist") || "Any Available Dentist",
-      date: params.get("date") || "Requested Slot Under Review",
-      time: params.get("time") || "Preferred Window",
+  const location = useLocation();
+  const [clinicPhone, setClinicPhone] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    publicApi
+      .getClinicSettings()
+      .then((res) => {
+        if (ignore) return;
+        const s = res?.data ?? res?.settings ?? res ?? null;
+        setClinicPhone(s?.phone || s?.primaryPhone || "");
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
     };
   }, []);
+
+  const details = useMemo(() => {
+    const appt = location.state?.appointment;
+    const params = new URLSearchParams(location.search);
+
+    return {
+      ref: appt?.referenceCode || appt?._id || params.get("ref") || "Pending Assignment",
+      dentist:
+        appt?.dentistName ||
+        appt?.dentist?.name ||
+        params.get("dentist") ||
+        "Any Available Dentist",
+      date:
+        appt?.preferredDate ||
+        params.get("date") ||
+        "Requested Slot Under Review",
+      time: appt?.preferredTime || params.get("time") || "Preferred Window",
+    };
+  }, [location.state, location.search]);
 
   return (
     <main className="lu-page min-h-screen py-12 sm:py-16 lg:py-20">
@@ -53,27 +87,35 @@ export default function BookingConfirmation() {
 
           <p className="text-sm leading-relaxed lu-intro">
             Our reception team will verify dentist availability and confirm
-            your final slot via phone, WhatsApp, or email. Need to make a
-            change? Call{" "}
-            <a href="tel:+919810000000" className="underline font-semibold">
-              +91 98100 00000
-            </a>
-            .
+            your final slot via phone, WhatsApp, or email.
+            {clinicPhone && (
+              <>
+                {" "}
+                Need to make a change? Call{" "}
+                <a
+                  href={formatTelHref(clinicPhone)}
+                  className="underline font-semibold"
+                >
+                  {clinicPhone}
+                </a>
+                .
+              </>
+            )}
           </p>
 
           <div className="flex flex-wrap gap-3">
-            <a
-              href="/treatments"
+            <Link
+              to="/treatments"
               className="lu-btn lu-btn-primary px-6 py-3 rounded-full text-sm font-semibold"
             >
               Explore Treatments
-            </a>
-            <a
-              href="/booking-cancellation"
+            </Link>
+            <Link
+              to="/booking-cancellation"
               className="lu-btn lu-btn-secondary px-5 py-3 rounded-full text-sm font-medium"
             >
               Need to Cancel?
-            </a>
+            </Link>
           </div>
         </div>
       </div>

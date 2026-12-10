@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./styles/patientReveiws.css";
+import { publicApi } from "../api/publicApi";
 
 const EXTERNAL_PLATFORMS = [
   {
@@ -22,69 +23,6 @@ const EXTERNAL_PLATFORMS = [
     count: "30+ Local Ratings",
     note: "Verified clinic listing",
     href: "https://www.justdial.com",
-  },
-];
-
-const PUBLIC_REVIEWS = [
-  {
-    id: "rev-01",
-    displayName: "Aarav K.",
-    rating: 5,
-    date: "14 November 2026",
-    treatmentCategory: "Endodontics",
-    treatmentConsented: true,
-    review:
-      "I came in anxious about a toothache and expected a painful root canal. Dr. Priya Nair explained every step on the monitor first, numbed the area gently, and finished comfortably in a single sitting.",
-  },
-  {
-    id: "rev-02",
-    displayName: "Meera S.",
-    rating: 5,
-    date: "02 November 2026",
-    treatmentCategory: "Orthodontics",
-    treatmentConsented: true,
-    review:
-      "The 3D intraoral scan for my clear aligners was quick and mess-free. Dr. Rohan Deshmukh showed me a clear timeline without any pushy upselling.",
-  },
-  {
-    id: "rev-03",
-    displayName: "Siddharth P.",
-    rating: 5,
-    date: "21 October 2026",
-    treatmentCategory: "General Dentistry",
-    treatmentConsented: false,
-    review:
-      "Calm waiting lounge, punctual appointments, and spotless treatment rooms. Every fee was shared clearly in writing before starting.",
-  },
-  {
-    id: "rev-04",
-    displayName: "Ritu & Kabir M.",
-    rating: 5,
-    date: "09 October 2026",
-    treatmentCategory: "Pediatric Dentistry",
-    treatmentConsented: true,
-    review:
-      "Our six-year-old was terrified of dentists after a bad experience elsewhere. The team took 15 minutes just to let him get comfortable—now he looks forward to his checkups.",
-  },
-  {
-    id: "rev-05",
-    displayName: "Neha V.",
-    rating: 5,
-    date: "27 September 2026",
-    treatmentCategory: "Cosmetic Dentistry",
-    treatmentConsented: true,
-    review:
-      "Wanted subtle brightening without sensitivity. Dr. Ananya Sharma matched my natural tooth shade thoughtfully and checked in the next day to make sure I had zero sensitivity.",
-  },
-  {
-    id: "rev-06",
-    displayName: "Rajeshwari T.",
-    rating: 5,
-    date: "12 September 2026",
-    treatmentCategory: "Surgical Dentistry",
-    treatmentConsented: true,
-    review:
-      "Dr. Vikram Malhotra handled my impacted wisdom tooth removal calmly and cleanly. Recovery instructions were clear and swelling was minimal.",
   },
 ];
 
@@ -113,8 +51,33 @@ function StarRow({ count }) {
   );
 }
 
+function normalizeReview(r) {
+  return {
+    id: r._id || r.id,
+    displayName: r.displayName || r.patientName || "Verified Patient",
+    rating: Number(r.rating) || 5,
+    date:
+      r.date ||
+      (r.createdAt
+        ? new Date(r.createdAt).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+          })
+        : ""),
+    treatmentCategory: r.treatmentCategory || "",
+    treatmentConsented: Boolean(r.showTreatmentCategory ?? r.treatmentConsented),
+    review: r.comment || r.review || r.feedback || "",
+  };
+}
+
 export default function PatientReviews() {
+  const [reviews, setReviews] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+
   const [formData, setFormData] = useState({
     name: "",
     contact: "",
@@ -123,40 +86,92 @@ export default function PatientReviews() {
     feedback: "",
     consentChecked: false,
   });
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [submittedNotice, setSubmittedNotice] = useState(false);
 
-  const categoryOptions = [
-    "All",
-    "General Dentistry",
-    "Cosmetic Dentistry",
-    "Orthodontics",
-    "Endodontics",
-    "Surgical Dentistry",
-    "Pediatric Dentistry",
-  ];
+  const fetchReviews = () => {
+    setLoading(true);
+    setError("");
+    publicApi
+      .getReviews()
+      .then((res) => {
+        const rawList = res?.data?.reviews || res?.reviews || res?.data || [];
+        setReviews(Array.isArray(rawList) ? rawList.map(normalizeReview) : []);
+        setStats(res?.data?.stats || res?.stats || null);
+      })
+      .catch((err) => {
+        setError(err?.message || "Unable to load patient reviews right now.");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
 
-  const visibleReviews =
-    selectedCategory === "All"
-      ? PUBLIC_REVIEWS
-      : PUBLIC_REVIEWS.filter(
-          (r) => r.treatmentConsented && r.treatmentCategory === selectedCategory
-        );
+  useEffect(() => {
+    fetchReviews();
+  }, []);
 
-  const handleSubmit = (e) => {
+  const categoryOptions = useMemo(() => {
+    const set = new Set();
+    reviews.forEach((r) => {
+      if (r.treatmentConsented && r.treatmentCategory) {
+        set.add(r.treatmentCategory);
+      }
+    });
+    return ["All", ...Array.from(set)];
+  }, [reviews]);
+
+  const visibleReviews = useMemo(() => {
+    if (selectedCategory === "All") return reviews;
+    return reviews.filter(
+      (r) => r.treatmentConsented && r.treatmentCategory === selectedCategory
+    );
+  }, [reviews, selectedCategory]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.consentChecked) return;
 
-    // Submissions are sent for verification & moderation; never auto-published
-    setSubmittedNotice(true);
-    setFormData({
-      name: "",
-      contact: "",
-      appointmentRef: "",
-      rating: 5,
-      feedback: "",
-      consentChecked: false,
-    });
+    setSubmitting(true);
+    setSubmitError("");
+    setSubmittedNotice(false);
+
+    const contactVal = formData.contact.trim();
+    const isEmail = contactVal.includes("@");
+
+    try {
+      await publicApi.submitReview({
+        patientName: formData.name.trim(),
+        patientEmail: isEmail ? contactVal : undefined,
+        patientPhone: !isEmail ? contactVal : undefined,
+        appointmentReference: formData.appointmentRef.trim(),
+        rating: formData.rating,
+        comment: formData.feedback.trim(),
+        consentGiven: true,
+      });
+
+      setSubmittedNotice(true);
+      setFormData({
+        name: "",
+        contact: "",
+        appointmentRef: "",
+        rating: 5,
+        feedback: "",
+        consentChecked: false,
+      });
+    } catch (err) {
+      setSubmitError(err?.message || "Could not submit your feedback.");
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const avgRating = stats?.averageRating ? Number(stats.averageRating).toFixed(1) : "4.9";
+  const totalCountLabel =
+    stats?.totalReviews !== undefined
+      ? `${stats.totalReviews} Verified Reviews`
+      : `${reviews.length} Verified Reviews`;
 
   return (
     <main className="reviews-page min-h-screen">
@@ -187,17 +202,16 @@ export default function PatientReviews() {
               </p>
             </div>
 
-            {/* 8.2 Review Summary Card */}
             <div className="lg:col-span-5">
               <div className="reviews-summary-card rounded-2xl sm:rounded-3xl p-6 sm:p-7 space-y-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <span className="reviews-kicker text-xs font-semibold uppercase tracking-wider">
-                      Verified Google Rating
+                      Verified Clinic Rating
                     </span>
                     <div className="flex items-baseline gap-2 mt-1">
                       <span className="text-4xl sm:text-5xl font-semibold tracking-tight">
-                        4.9
+                        {avgRating}
                       </span>
                       <span className="text-sm font-medium reviews-subintro">
                         / 5.0
@@ -207,7 +221,7 @@ export default function PatientReviews() {
                   <div className="text-right space-y-1">
                     <StarRow count={5} />
                     <p className="text-xs sm:text-sm font-semibold">
-                      345+ Verified Reviews
+                      {totalCountLabel}
                     </p>
                   </div>
                 </div>
@@ -251,54 +265,77 @@ export default function PatientReviews() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {categoryOptions.map((cat) => {
-                const isActive = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    aria-pressed={isActive}
-                    className={`reviews-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${
-                      isActive ? "is-active" : ""
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
+            {categoryOptions.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.map((cat) => {
+                  const isActive = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      aria-pressed={isActive}
+                      className={`reviews-filter-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium ${
+                        isActive ? "is-active" : ""
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {visibleReviews.map((rev) => (
-              <article
-                key={rev.id}
-                className="review-card rounded-2xl sm:rounded-3xl p-6 flex flex-col justify-between gap-5"
+          {loading ? (
+            <p className="text-sm reviews-subintro text-center py-8">
+              Loading approved patient reviews...
+            </p>
+          ) : error ? (
+            <div className="text-center py-8 space-y-3">
+              <p className="text-sm">{error}</p>
+              <button
+                type="button"
+                onClick={fetchReviews}
+                className="reviews-btn reviews-btn-secondary px-5 py-2 rounded-full text-xs font-medium"
               >
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <StarRow count={rev.rating} />
-                    {rev.treatmentConsented && rev.treatmentCategory && (
-                      <span className="review-cat-pill px-2.5 py-1 rounded-full text-[11px] font-semibold">
-                        {rev.treatmentCategory}
-                      </span>
-                    )}
+                Retry
+              </button>
+            </div>
+          ) : visibleReviews.length === 0 ? (
+            <p className="text-sm reviews-subintro text-center py-8">
+              No approved reviews found in this category yet.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {visibleReviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="review-card rounded-2xl sm:rounded-3xl p-6 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <StarRow count={rev.rating} />
+                      {rev.treatmentConsented && rev.treatmentCategory && (
+                        <span className="review-cat-pill px-2.5 py-1 rounded-full text-[11px] font-semibold">
+                          {rev.treatmentCategory}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm sm:text-base leading-relaxed reviews-intro">
+                      &ldquo;{rev.review}&rdquo;
+                    </p>
                   </div>
 
-                  <p className="text-sm sm:text-base leading-relaxed reviews-intro">
-                    &ldquo;{rev.review}&rdquo;
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t reviews-divider flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold">{rev.displayName}</span>
-                  <span className="reviews-subintro">{rev.date}</span>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="pt-4 border-t reviews-divider flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold">{rev.displayName}</span>
+                    <span className="reviews-subintro">{rev.date}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -382,6 +419,15 @@ export default function PatientReviews() {
                 <strong>Thank you for sharing your feedback.</strong> Your
                 submission has been received for appointment verification and
                 moderation—it will not appear publicly until approved.
+              </div>
+            )}
+
+            {submitError && (
+              <div
+                role="alert"
+                className="rounded-2xl p-4 text-sm font-medium border border-red-300 bg-red-50 text-red-800"
+              >
+                {submitError}
               </div>
             )}
 
@@ -519,9 +565,10 @@ export default function PatientReviews() {
 
               <button
                 type="submit"
-                className="reviews-btn reviews-btn-primary inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-semibold"
+                disabled={submitting}
+                className="reviews-btn reviews-btn-primary inline-flex items-center justify-center px-6 py-3.5 rounded-full text-sm font-semibold disabled:opacity-60"
               >
-                Submit Feedback for Review
+                {submitting ? "Submitting..." : "Submit Feedback for Review"}
               </button>
             </form>
           </div>

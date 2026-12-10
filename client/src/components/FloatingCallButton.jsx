@@ -1,13 +1,42 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import "./FloatingCallButton.css";
+import { publicApi } from "../api/publicApi";
+
+function formatTelHref(phone) {
+  if (!phone) return "#";
+  return `tel:${String(phone).replace(/[^\d+]/g, "")}`;
+}
 
 export default function FloatingCallButton({
-  phoneNumber = "+919810000000",
+  phoneNumber: phoneNumberProp,
   displayLabel = "Call Clinic",
 }) {
+  const [fetchedPhone, setFetchedPhone] = useState("");
+
+  useEffect(() => {
+    if (phoneNumberProp) return;
+    let ignore = false;
+
+    publicApi
+      .getClinicSettings()
+      .then((res) => {
+        if (ignore) return;
+        const s = res?.data ?? res?.settings ?? res ?? null;
+        setFetchedPhone(s?.phone || s?.primaryPhone || "");
+      })
+      .catch(() => {});
+
+    return () => {
+      ignore = true;
+    };
+  }, [phoneNumberProp]);
+
+  const phoneNumber = phoneNumberProp || fetchedPhone;
+  if (!phoneNumber) return null;
+
   return (
     <a
-      href={`tel:${phoneNumber}`}
+      href={formatTelHref(phoneNumber)}
       className="floating-call-btn fixed z-50 inline-flex items-center gap-2.5 rounded-full px-4 py-3 sm:px-5 sm:py-3.5"
       aria-label={`Call clinic at ${phoneNumber}`}
       title={`Call ${phoneNumber}`}

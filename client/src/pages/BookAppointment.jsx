@@ -1,30 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import "./styles/bookAppointment.css";
-
-const DENTIST_OPTIONS = [
-  { slug: "any", label: "Any Available Dentist" },
-  { slug: "dr-ananya-sharma", label: "Dr. Ananya Sharma (General & Restorative)" },
-  { slug: "dr-rohan-deshmukh", label: "Dr. Rohan Deshmukh (Orthodontist & Implants)" },
-  { slug: "dr-priya-nair", label: "Dr. Priya Nair (Pediatric & Endodontist)" },
-  { slug: "dr-vikram-malhotra", label: "Dr. Vikram Malhotra (Oral Surgeon & Periodontist)" },
-];
-
-const TREATMENT_OPTIONS = [
-  { slug: "dental-consultation", label: "General Dental Consultation" },
-  { slug: "dental-checkup", label: "Dental Checkup & Digital X-Rays" },
-  { slug: "teeth-cleaning-scaling", label: "Teeth Cleaning / Scaling" },
-  { slug: "tooth-colored-fillings", label: "Tooth-Colored Fillings" },
-  { slug: "teeth-whitening", label: "Teeth Whitening" },
-  { slug: "dental-veneers", label: "Dental Veneers" },
-  { slug: "dental-crowns", label: "Dental Crowns & Bridges" },
-  { slug: "dental-implants", label: "Dental Implants" },
-  { slug: "clear-aligners", label: "Clear Aligners" },
-  { slug: "metal-braces", label: "Metal / Ceramic Braces" },
-  { slug: "root-canal-treatment", label: "Root Canal Treatment" },
-  { slug: "wisdom-tooth-removal", label: "Wisdom Tooth Removal" },
-  { slug: "childrens-dental-checkups", label: "Children's Dental Checkup" },
-  { slug: "gum-disease-management", label: "Gum / Periodontal Care" },
-];
+import { publicApi } from "../api/publicApi";
 
 const TIME_SLOTS = [
   "09:30 AM",
@@ -36,30 +12,23 @@ const TIME_SLOTS = [
 ];
 
 export default function BookAppointment() {
-  const initialParams = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const dentistParam = params.get("dentist") || "any";
-    const treatmentParam = params.get("treatment") || "dental-consultation";
-
-    const validDentist = DENTIST_OPTIONS.some((d) => d.slug === dentistParam)
-      ? dentistParam
-      : "any";
-    const validTreatment = TREATMENT_OPTIONS.some((t) => t.slug === treatmentParam)
-      ? treatmentParam
-      : "dental-consultation";
-
-    return { validDentist, validTreatment };
-  }, []);
-
   const todayISO = new Date().toISOString().split("T")[0];
+
+  const [dentists, setDentists] = useState([]);
+  const [treatments, setTreatments] = useState([]);
+  const [clinicInfo, setClinicInfo] = useState({
+    phone: "+91 11 4100 8899",
+    whatsappNumber: "+91 98110 88990",
+  });
+  const [optionsLoading, setOptionsLoading] = useState(true);
 
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
     email: "",
     patientType: "New Patient",
-    dentist: initialParams.validDentist,
-    treatment: initialParams.validTreatment,
+    dentist: "any",
+    treatment: "",
     preferredDate: "",
     preferredTime: "10:30 AM",
     alternativeTime: "Flexible / Any Available",
@@ -70,38 +39,139 @@ export default function BookAppointment() {
     marketingConsent: false,
   });
 
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [confirmedRequest, setConfirmedRequest] = useState(null);
 
-  const selectedDentistLabel =
-    DENTIST_OPTIONS.find((d) => d.slug === formData.dentist)?.label ||
-    "Any Available Dentist";
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(window.location.search);
+    const dentistParam = params.get("dentist") || "";
+    const treatmentParam = params.get("treatment") || "";
+
+    Promise.all([
+      publicApi.getDentists().catch(() => null),
+      publicApi.getTreatments().catch(() => null),
+      publicApi.getClinicSettings().catch(() => null),
+    ])
+      .then(([dRes, tRes, sRes]) => {
+        if (!active) return;
+
+        const dList = dRes?.data?.dentists || dRes?.dentists || dRes?.data || [];
+        const rawTList = tRes?.data?.treatments || tRes?.treatments || tRes?.data || [];
+        const tList = Array.isArray(rawTList)
+          ? rawTList.filter((t) => t.isOffered !== false && t.offered !== false)
+          : [];
+
+        const settings = sRes?.data?.settings || sRes?.settings || sRes?.data || null;
+        if (settings?.phone || settings?.whatsappNumber) {
+          setClinicInfo({
+            phone: settings.phone || "+91 11 4100 8899",
+            whatsappNumber: settings.whatsappNumber || settings.phone || "+91 98110 88990",
+          });
+        }
+
+        const safeDentists = Array.isArray(dList) ? dList : [];
+        setDentists(safeDentists);
+        setTreatments(tList);
+
+        const matchedDentist = safeDentists.find((d) => d.slug === dentistParam);
+        const matchedTreatment = tList.find((t) => t.slug === treatmentParam);
+
+        setFormData((prev) => ({
+          ...prev,
+          dentist: matchedDentist ? matchedDentist._id || matchedDentist.slug : "any",
+          treatment: matchedTreatment
+            ? matchedTreatment._id || matchedTreatment.slug
+            : tList[0]?._id || tList[0]?.slug || "",
+        }));
+      })
+      .finally(() => {
+        if (active) setOptionsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedDentistObj = dentists.find(
+    (d) => d._id === formData.dentist || d.slug === formData.dentist
+  );
+  const selectedTreatmentObj = treatments.find(
+    (t) => t._id === formData.treatment || t.slug === formData.treatment
+  );
+
+  const selectedDentistLabel = selectedDentistObj
+    ? `${selectedDentistObj.name}${
+        selectedDentistObj.role || selectedDentistObj.designation
+          ? ` (${selectedDentistObj.role || selectedDentistObj.designation})`
+          : ""
+      }`
+    : "Any Available Dentist";
 
   const selectedTreatmentLabel =
-    TREATMENT_OPTIONS.find((t) => t.slug === formData.treatment)?.label ||
+    selectedTreatmentObj?.title ||
+    selectedTreatmentObj?.name ||
     "General Dental Consultation";
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.privacyAccepted || !formData.contactConsent) return;
 
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    setConfirmedRequest({
-      referenceNumber: `REQ-2026-${randomCode}`,
-      fullName: formData.fullName,
-      phone: formData.phone,
-      email: formData.email,
-      patientType: formData.patientType,
-      dentist: selectedDentistLabel,
-      treatment: selectedTreatmentLabel,
-      preferredDate: formData.preferredDate,
-      preferredTime: formData.preferredTime,
-      alternativeTime: formData.alternativeTime,
-      assistanceNote: formData.assistanceNote,
-      status: "Pending Clinic Confirmation",
-    });
+    setSubmitting(true);
+    setSubmitError("");
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      const payload = {
+        patientName: formData.fullName.trim(),
+        patientPhone: formData.phone.trim(),
+        patientEmail: formData.email.trim(),
+        patientType: formData.patientType,
+        dentist: formData.dentist !== "any" ? formData.dentist : undefined,
+        treatment: formData.treatment || undefined,
+        preferredDate: formData.preferredDate,
+        preferredTimeSlot: formData.preferredTime,
+        alternativeTimeSlot: formData.alternativeTime,
+        accessibilityNotes: formData.assistanceNote.trim(),
+        notes: formData.message.trim(),
+        consentGiven: true,
+        marketingConsent: formData.marketingConsent,
+      };
+
+      const res = await publicApi.bookAppointment(payload);
+      const appt = res?.data?.appointment || res?.appointment || res?.data || {};
+
+      setConfirmedRequest({
+        referenceNumber:
+          appt.referenceNumber ||
+          appt.bookingCode ||
+          (appt._id ? `REQ-${String(appt._id).slice(-6).toUpperCase()}` : "Submitted"),
+        fullName: appt.patientName || formData.fullName,
+        phone: appt.patientPhone || formData.phone,
+        email: appt.patientEmail || formData.email,
+        patientType: appt.patientType || formData.patientType,
+        dentist: selectedDentistLabel,
+        treatment: selectedTreatmentLabel,
+        preferredDate: formData.preferredDate,
+        preferredTime: formData.preferredTime,
+        alternativeTime: formData.alternativeTime,
+        assistanceNote: formData.assistanceNote,
+        status: appt.status || "Pending Clinic Confirmation",
+      });
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setSubmitError(
+        err?.message || "Could not submit your appointment request. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const telHref = `tel:${clinicInfo.phone.replace(/\s+/g, "")}`;
+  const waHref = `https://wa.me/${clinicInfo.whatsappNumber.replace(/[^\d]/g, "")}`;
 
   return (
     <main className="book-page min-h-screen">
@@ -133,16 +203,15 @@ export default function BookAppointment() {
               </p>
             </div>
 
-            {/* Phone & WhatsApp Alternatives */}
             <div className="book-quick-contact rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-3 shrink-0">
               <a
-                href="tel:+919810000000"
+                href={telHref}
                 className="book-btn book-btn-secondary inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium"
               >
-                Call: +91 98100 00000
+                Call: {clinicInfo.phone}
               </a>
               <a
-                href="https://wa.me/919810000000"
+                href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="book-btn book-btn-primary inline-flex items-center justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold"
@@ -154,11 +223,10 @@ export default function BookAppointment() {
         </div>
       </section>
 
-      {/* ===== Main Content: Confirmation OR Booking Form + Info ===== */}
+      {/* ===== Main Content ===== */}
       <section className="book-main py-10 sm:py-14 lg:py-16">
         <div className="book-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {confirmedRequest ? (
-            /* ===== 9.7 Booking Confirmation ===== */
             <div className="max-w-3xl mx-auto book-confirm-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b book-divider">
                 <div>
@@ -223,14 +291,13 @@ export default function BookAppointment() {
                   <span className="text-[11px] font-semibold uppercase tracking-wider book-kicker">
                     Clinic Contact
                   </span>
-                  <p className="text-sm font-semibold">+91 98100 00000</p>
+                  <p className="text-sm font-semibold">{clinicInfo.phone}</p>
                   <p className="text-xs book-subintro">
                     Mon–Sat · 9:30 AM – 7:00 PM
                   </p>
                 </div>
               </div>
 
-              {/* What Happens Next & 9.8 Notification Flow */}
               <div className="book-next-box rounded-2xl p-5 space-y-2.5">
                 <h3 className="text-sm font-semibold uppercase tracking-wider book-kicker">
                   What Happens Next
@@ -270,7 +337,6 @@ export default function BookAppointment() {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-              {/* ===== Left: 9.2 Appointment Form + 9.3 Preferences + 9.6 Consent ===== */}
               <form
                 onSubmit={handleSubmit}
                 className="lg:col-span-7 book-form-card rounded-2xl sm:rounded-3xl p-6 sm:p-8 space-y-6"
@@ -285,7 +351,15 @@ export default function BookAppointment() {
                   </p>
                 </div>
 
-                {/* Patient Details */}
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl p-3.5 text-xs sm:text-sm font-medium border border-red-300 bg-red-50 text-red-800"
+                  >
+                    {submitError}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -374,7 +448,6 @@ export default function BookAppointment() {
                   </div>
                 </div>
 
-                {/* 9.3 Appointment Preferences */}
                 <div className="pt-2 border-t book-divider space-y-4">
                   <h3 className="text-sm font-semibold uppercase tracking-wider book-kicker">
                     Appointment Preferences
@@ -390,15 +463,20 @@ export default function BookAppointment() {
                       </label>
                       <select
                         id="book-dentist"
+                        disabled={optionsLoading}
                         value={formData.dentist}
                         onChange={(e) =>
                           setFormData({ ...formData, dentist: e.target.value })
                         }
                         className="book-input w-full rounded-xl px-4 py-2.5 text-sm"
                       >
-                        {DENTIST_OPTIONS.map((d) => (
-                          <option key={d.slug} value={d.slug}>
-                            {d.label}
+                        <option value="any">Any Available Dentist</option>
+                        {dentists.map((d) => (
+                          <option key={d._id || d.slug} value={d._id || d.slug}>
+                            {d.name}
+                            {d.role || d.designation
+                              ? ` (${d.role || d.designation})`
+                              : ""}
                           </option>
                         ))}
                       </select>
@@ -413,17 +491,22 @@ export default function BookAppointment() {
                       </label>
                       <select
                         id="book-treatment"
+                        disabled={optionsLoading}
                         value={formData.treatment}
                         onChange={(e) =>
                           setFormData({ ...formData, treatment: e.target.value })
                         }
                         className="book-input w-full rounded-xl px-4 py-2.5 text-sm"
                       >
-                        {TREATMENT_OPTIONS.map((t) => (
-                          <option key={t.slug} value={t.slug}>
-                            {t.label}
-                          </option>
-                        ))}
+                        {treatments.length === 0 ? (
+                          <option value="">General Dental Consultation</option>
+                        ) : (
+                          treatments.map((t) => (
+                            <option key={t._id || t.slug} value={t._id || t.slug}>
+                              {t.title || t.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 
@@ -484,7 +567,6 @@ export default function BookAppointment() {
                     </div>
                   </div>
 
-                  {/* Available Time Slots */}
                   <div>
                     <span className="block text-xs font-semibold uppercase tracking-wider mb-2">
                       Preferred Time Slot *
@@ -512,7 +594,6 @@ export default function BookAppointment() {
                   </div>
                 </div>
 
-                {/* Accessibility & Optional Message */}
                 <div className="space-y-4">
                   <div>
                     <label
@@ -556,7 +637,6 @@ export default function BookAppointment() {
                   </div>
                 </div>
 
-                {/* 9.6 Consent & Privacy */}
                 <div className="pt-3 border-t book-divider space-y-3">
                   <label className="flex items-start gap-3 text-xs sm:text-sm book-subintro cursor-pointer">
                     <input
@@ -622,15 +702,14 @@ export default function BookAppointment() {
 
                 <button
                   type="submit"
-                  className="book-btn book-btn-primary w-full py-3.5 px-6 rounded-full text-sm font-semibold"
+                  disabled={submitting}
+                  className="book-btn book-btn-primary w-full py-3.5 px-6 rounded-full text-sm font-semibold disabled:opacity-60"
                 >
-                  Request Appointment Slot
+                  {submitting ? "Submitting Request..." : "Request Appointment Slot"}
                 </button>
               </form>
 
-              {/* ===== Right: 9.4 Patient Info & 9.5 Booking Policies ===== */}
               <aside className="lg:col-span-5 space-y-6">
-                {/* 9.4 Patient Information */}
                 <div className="book-info-card rounded-2xl sm:rounded-3xl p-6 space-y-4">
                   <h2 className="text-lg sm:text-xl font-semibold">
                     Patient Information
@@ -638,7 +717,7 @@ export default function BookAppointment() {
                   <ul className="space-y-3 text-sm book-intro">
                     <li>
                       <strong>First-Time Patients:</strong> Please arrive 10
-                      minutes early for calm, paperless registration and a
+                      minutes early for calm, paperless registration and an
                       unhurried introductory chat.
                     </li>
                     <li>
@@ -659,7 +738,6 @@ export default function BookAppointment() {
                   </ul>
                 </div>
 
-                {/* 9.5 Booking Policies */}
                 <div className="book-policy-card rounded-2xl sm:rounded-3xl p-6 space-y-4">
                   <h2 className="text-lg sm:text-xl font-semibold">
                     Booking Policies
